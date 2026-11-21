@@ -5,9 +5,11 @@ Usage:
   python reset_demo.py neon           show what would happen (changes nothing)
   python reset_demo.py neon --yes     really reset Neon
 
-"local" uses DATABASE_URL and "neon" uses NEON_DATABASE_URL from .env.
+"local" uses DATABASE_URL and "neon" uses NEON_DATABASE_URL, from the environment
+if it is set there (as on GitHub Actions), otherwise from .env.
 WARNING: a reset deletes every row, including all tickets.
 """
+import os
 import sys
 from pathlib import Path
 from dotenv import dotenv_values
@@ -24,9 +26,11 @@ def main():
         sys.exit(1)
     target = args[0]
     project = Path(__file__).parent
-    url = dotenv_values(project / ".env").get(TARGETS[target])
+    key = TARGETS[target]
+    # Environment first (GitHub Actions has no .env file), then .env (your PC).
+    url = os.environ.get(key) or dotenv_values(project / ".env").get(key)
     if not url:
-        sys.exit(f"{TARGETS[target]} is missing from .env")
+        sys.exit(f"{key} is missing from the environment and .env")
 
     engine = create_engine(url)
     if "--yes" not in args:

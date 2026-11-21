@@ -28,7 +28,7 @@ Asha and Ravi share a phone number on purpose (a family sharing a phone), so the
 3. **Cancelling a membership** (as Ravi): "I want to cancel my membership", then "I'm not using it". Dhriti explains the Gold benefits and offers Silver first.
 4. **Asking for a human:** "I want to talk to a human". Dhriti tries to help twice before handing over with a ticket.
 
-Cancelling on the demo really changes its data, until the demo data is reset.
+Cancelling on the demo really changes its data, until the daily reset at 3:00 AM India time.
 
 ---
 
@@ -95,8 +95,10 @@ main.py          FastAPI app: /, /health, /chat
 static/index.html  Chat page (plain HTML + JavaScript)
 schema.sql       Database tables
 seed.sql         Sample data (made-up)
+reset_demo.py    Empties the tables and loads seed.sql again (dry run without --yes)
 test_agent.py    pytest tests
 requirements.txt Python packages
+.github/workflows/reset-demo.yml  Daily reset of the live demo data (GitHub Actions)
 ```
 
 ## Setup
@@ -198,7 +200,7 @@ The two Gemini tests use real API calls, so their results can vary from run to r
 
 - Conversations are kept in memory: they are lost when the server restarts, and old ones are never cleaned up.
 - The live demo is on Render's free plan: it sleeps after 15 idle minutes, so the first visit can take up to a minute.
-- Demo visitors can really cancel the sample memberships, and they stay cancelled until the data is reset. The cancellation tests write only to a local database and restore it afterwards.
+- Demo visitors can really cancel the sample memberships. The demo data is reset automatically every day at 3:00 AM India time by a GitHub Actions workflow (`.github/workflows/reset-demo.yml`), which runs `reset_demo.py neon --yes`. It can also be run by hand from the Actions tab. GitHub may start scheduled runs a little late, and pauses them after 60 days without commits. The cancellation tests write only to a local database and restore it afterwards.
 
 ## Roadmap
 

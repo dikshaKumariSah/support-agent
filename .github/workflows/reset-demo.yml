@@ -1,0 +1,33 @@
+name: Reset demo data
+
+on:
+  schedule:
+    # GitHub uses UTC. 21:30 UTC = 03:00 India time (UTC+5:30).
+    - cron: "30 21 * * *"
+  # Adds a "Run workflow" button on GitHub, to reset by hand.
+  workflow_dispatch:
+
+# The job only needs to read the code, never change the repo.
+permissions:
+  contents: read
+
+jobs:
+  reset:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install packages
+        run: pip install -r requirements.txt
+
+      - name: Reset the Neon demo database
+        run: python reset_demo.py neon --yes
+        env:
+          # Set in GitHub: Settings > Secrets and variables > Actions
+          NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
