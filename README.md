@@ -5,10 +5,30 @@ Dhriti chats with customers, verifies who they are, looks up their data in Postg
 
 Built with **Python, FastAPI, PostgreSQL and Google Gemini (function calling)**.
 
-**Live demo:** https://support-agent-zhok.onrender.com/
-It runs on Render's free plan, which sleeps after 15 idle minutes, so the first visit can take up to a minute to load.
-
 > ElectroMart, its customers and its policies are fictional. No real company or customer data is used.
+
+## Try it
+
+**Live demo:** https://support-agent-zhok.onrender.com/
+
+It runs on Render's free plan, which sleeps after 15 idle minutes, so the first load can take up to a minute.
+
+**Test customers** (made-up, from `seed.sql`). Give the full name, phone and email when Dhriti asks:
+
+| Customer | Phone | Email | Has |
+|---|---|---|---|
+| Asha Rao | 9800000001 | asha@mail.com | Silver membership (₹1,999 on 10 Jan 2026), a Laptop on the way, plans |
+| Ravi Rao | 9800000001 | ravi@mail.com | Gold membership (₹13,999 on 1 Mar 2026) |
+
+Asha and Ravi share a phone number on purpose (a family sharing a phone), so the email decides who is verified.
+
+**Things to try:**
+1. **Order status** (as Asha): "Where is my laptop?"
+2. **An unknown charge** (as Asha): "I see an unknown charge on my card", then "1999 on 10 January 2026".
+3. **Cancelling a membership** (as Ravi): "I want to cancel my membership", then "I'm not using it". Dhriti explains the Gold benefits and offers Silver first.
+4. **Asking for a human:** "I want to talk to a human". Dhriti tries to help twice before handing over with a ticket.
+
+Cancelling on the demo really changes its data, until the demo data is reset.
 
 ---
 
