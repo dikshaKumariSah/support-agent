@@ -1,8 +1,8 @@
 -- Sample data for ElectroMart (made-up). Run after schema.sql.
 -- Tickets are not included: Dhriti creates them during chats.
 
-INSERT INTO customers (id, name, phone, email, address, city, state, pincode) VALUES (1, 'Asha Rao', '9800000001', 'asha@mail.com', '12 MG Road', 'Bengaluru', 'Karnataka', '560001');
-INSERT INTO customers (id, name, phone, email, address, city, state, pincode) VALUES (2, 'Ravi Rao', '9800000001', 'ravi@mail.com', '12 MG Road', 'Bengaluru', 'Karnataka', '560001');
+INSERT INTO customers (id, name, phone, email, address, city, state, pincode) VALUES (1, 'Asha Rao', '9800000001', 'asha@example.com', '12 MG Road', 'Bengaluru', 'Karnataka', '560001');
+INSERT INTO customers (id, name, phone, email, address, city, state, pincode) VALUES (2, 'Ravi Rao', '9800000001', 'ravi@example.com', '12 MG Road', 'Bengaluru', 'Karnataka', '560001');
 
 INSERT INTO memberships (id, customer_id, tier, start_date, last_payment_date, last_payment_amount, renewal_date, status, cancel_reason) VALUES (1, 1, 'Silver', '2026-01-10', '2026-01-10', 1999.00, '2027-01-10', 'Active', NULL);
 INSERT INTO memberships (id, customer_id, tier, start_date, last_payment_date, last_payment_amount, renewal_date, status, cancel_reason) VALUES (2, 2, 'Gold', '2026-03-01', '2026-03-01', 13999.00, '2027-03-01', 'Active', NULL);

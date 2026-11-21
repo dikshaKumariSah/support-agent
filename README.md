@@ -17,8 +17,8 @@ It runs on Render's free plan, which sleeps after 15 idle minutes, so the first 
 
 | Customer | Phone | Email | Has |
 |---|---|---|---|
-| Asha Rao | 9800000001 | asha@mail.com | Silver membership (₹1,999 on 10 Jan 2026), a Laptop on the way, plans |
-| Ravi Rao | 9800000001 | ravi@mail.com | Gold membership (₹13,999 on 1 Mar 2026) |
+| Asha Rao | 9800000001 | asha@example.com | Silver membership (₹1,999 on 10 Jan 2026), a Laptop on the way, plans |
+| Ravi Rao | 9800000001 | ravi@example.com | Gold membership (₹13,999 on 1 Mar 2026) |
 
 Asha and Ravi share a phone number on purpose (a family sharing a phone), so the email decides who is verified.
 
@@ -69,6 +69,7 @@ Gemini decides **which** tool to call. The tools themselves are normal Python me
   - Every data tool checks `verified_customer_id` first and refuses if the customer isn't verified.
   - `verify_customer` checks that the phone and email were really typed by the customer, so the model can't make them up.
   - `create_ticket` refuses an `unknown_charge` ticket until `get_plans` has actually returned the customer's data (a failed call doesn't count).
+  - `create_ticket` works without verification, so angry customers or fraud reports can still reach a human, but every ticket brief says `"verified": true` or `false`.
   - `cancel_membership` only works for a verified customer with a reason, never cancels a "never signed up" case, and reports database errors so a ticket can be created.
   - `cancel_membership` also refuses until `get_membership_options` has shown the benefits **and** the customer has sent a message after that, so Dhriti can't show the benefits and cancel in the same turn. Before cancelling she asks one clear question: "Just to confirm, do you want to cancel your <tier> membership?"
 - **SQL placeholders (`:cid`)** everywhere, never values pasted into SQL text, to prevent SQL injection.
@@ -165,7 +166,7 @@ Send the same `conversation_id` with every next message. An unknown ID returns *
 pytest -v
 ```
 
-26 tests:
+28 tests:
 
 | Test | Calls Gemini? |
 |---|---|
@@ -185,6 +186,7 @@ pytest -v
 | Cancellation refused in the same turn as the benefits (no customer answer yet) | No |
 | `send` retries once when Gemini is busy (503) | No |
 | `send` does not retry if a tool already ran | No |
+| Ticket brief says whether the customer was verified (2 cases: not verified, verified) | No |
 | Gold members are offered Silver as a cheaper option | No |
 | Two conversations don't share verification | No |
 | `/chat` with an unknown ID returns 404 | No |

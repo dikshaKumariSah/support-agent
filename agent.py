@@ -281,6 +281,7 @@ class Conversation:
             "reason": reason,
             "mood": customer_mood,
             "team": team,
+            "verified": self.verified_customer_id is not None,  # so the team knows how much to trust it
         }
         with engine.begin() as conn:
             row = conn.execute(

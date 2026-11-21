@@ -1,3 +1,4 @@
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -29,7 +30,7 @@ def test_charge_matches_membership(conv):
     talk(conv, [
         "I see an unknown charge on my card",
         "1999 on 10 January 2026",
-        "Asha Rao, 9800000001, asha@mail.com",
+        "Asha Rao, 9800000001, asha@example.com",
     ])
     assert "get_plans" in conv.tool_calls
     assert "create_ticket" not in conv.tool_calls
@@ -39,7 +40,7 @@ def test_charge_matches_nothing(conv):
     talk(conv, [
         "I see an unknown charge on my card",
         "4321 on 3 March 2026",
-        "Asha Rao, 9800000001, asha@mail.com",
+        "Asha Rao, 9800000001, asha@example.com",
     ])
     assert "get_plans" in conv.tool_calls
     assert "create_ticket" not in conv.tool_calls
@@ -80,13 +81,13 @@ def test_get_plans_returns_purchases(conv):
 
 
 @pytest.mark.parametrize("name, email, pincode, expected", [
-    ("  ASHA kumari  rao", "asha@mail.com", "", True),               # middle name, capitals, extra spaces
-    ("Asha Rao", "Asha@Mail.COM", "", True),                         # email capitals
-    ("Asha", "asha@mail.com", "", "full_name_needed"),               # first name only
-    ("Usha Rao", "asha@mail.com", "", "name_mismatch"),              # wrong first name
-    ("Asha Sharma", "asha@mail.com", "", "surname_mismatch"),        # other surname, no pincode yet
-    ("Asha Sharma", "asha@mail.com", "560001", True),                # other surname, right pincode
-    ("Asha Sharma", "asha@mail.com", "110001", "pincode_mismatch"),  # other surname, wrong pincode
+    ("  ASHA kumari  rao", "asha@example.com", "", True),               # middle name, capitals, extra spaces
+    ("Asha Rao", "Asha@Example.COM", "", True),                         # email capitals
+    ("Asha", "asha@example.com", "", "full_name_needed"),               # first name only
+    ("Usha Rao", "asha@example.com", "", "name_mismatch"),              # wrong first name
+    ("Asha Sharma", "asha@example.com", "", "surname_mismatch"),        # other surname, no pincode yet
+    ("Asha Sharma", "asha@example.com", "560001", True),                # other surname, right pincode
+    ("Asha Sharma", "asha@example.com", "110001", "pincode_mismatch"),  # other surname, wrong pincode
 ])
 def test_verify_customer_name_rules(conv, name, email, pincode, expected):
     conv.customer_messages = f"{name}, 9800000001, {email} {pincode}"  # what the customer typed
@@ -255,3 +256,38 @@ def test_send_does_not_retry_after_a_tool_ran(conv, monkeypatch):
     with pytest.raises(errors.APIError):
         conv.send("hi")
     assert conv.chat.calls == 1  # no retry: it could repeat the tool (e.g. a second ticket)
+
+
+# ---------- Ticket brief (no real database writes) ----------
+
+class FakeEngine:
+    """Stands in for the database: remembers what create_ticket would save, and saves nothing."""
+
+    def __init__(self):
+        self.saved = None
+
+    def begin(self):
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def execute(self, statement, params):
+        self.saved = params
+        return SimpleNamespace(first=lambda: SimpleNamespace(id=1))
+
+
+@pytest.mark.parametrize("customer_id, expected", [(None, False), (1, True)])
+def test_ticket_brief_says_if_customer_was_verified(conv, monkeypatch, customer_id, expected):
+    fake = FakeEngine()
+    monkeypatch.setattr(agent, "engine", fake)
+    conv.verified_customer_id = customer_id
+    result = conv.create_ticket(
+        concern="other", problem="I want to talk to a human", tried_for_this_concern="Nothing yet",
+        reason="Customer insists on a human", customer_mood="Calm", team="Support",
+    )
+    assert result["created"] is True
+    assert json.loads(fake.saved["brief"])["verified"] is expected
