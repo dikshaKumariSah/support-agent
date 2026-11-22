@@ -9,6 +9,18 @@ CREATE TABLE customers (
     pincode TEXT CONSTRAINT pincode_six_digits CHECK (pincode ~ '^[0-9]{6}$')
 );
 
+-- Made-up ElectroMart stores. Open Monday to Saturday (Sunday closed is a rule in code).
+CREATE TABLE stores (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    address TEXT NOT NULL,
+    city TEXT NOT NULL,
+    pincode TEXT NOT NULL CHECK (pincode ~ '^[0-9]{6}$'),
+    has_repair_staff BOOLEAN NOT NULL,
+    opens_at TIME NOT NULL,
+    closes_at TIME NOT NULL
+);
+
 CREATE TABLE memberships (
     id SERIAL PRIMARY KEY,
     customer_id INTEGER NOT NULL REFERENCES customers(id),
@@ -31,7 +43,10 @@ CREATE TABLE orders (
     status TEXT NOT NULL CHECK (status IN ('On the way', 'Rescheduled', 'Cancelled', 'Delivered')),
     courier_status TEXT,
     delay_reason TEXT,
-    amount NUMERIC(10, 2)
+    amount NUMERIC(10, 2),
+    -- 'Large appliance' = a TV of 42 inches or larger, or anything that can't be carried
+    -- to a store (washing machine, fridge, AC and similar). These need a home visit.
+    category TEXT NOT NULL DEFAULT 'Device' CHECK (category IN ('Device', 'Large appliance'))
 );
 
 CREATE TABLE services (
@@ -41,7 +56,8 @@ CREATE TABLE services (
     type TEXT NOT NULL,
     location TEXT NOT NULL CHECK (location IN ('Store', 'Home')),
     appointment_time TIMESTAMP NOT NULL,
-    status TEXT NOT NULL CHECK (status IN ('Booked', 'Done', 'Cancelled'))
+    status TEXT NOT NULL CHECK (status IN ('Booked', 'Done', 'Cancelled')),
+    store_id INTEGER REFERENCES stores(id)
 );
 
 CREATE TABLE plans (

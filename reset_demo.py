@@ -16,7 +16,7 @@ from dotenv import dotenv_values
 from sqlalchemy import create_engine, text
 
 TARGETS = {"local": "DATABASE_URL", "neon": "NEON_DATABASE_URL"}
-TABLES = ["tickets", "plans", "services", "orders", "memberships", "customers"]
+TABLES = ["tickets", "plans", "services", "orders", "memberships", "stores", "customers"]
 
 
 def main():
