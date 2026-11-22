@@ -17,7 +17,7 @@ INSERT INTO orders (id, customer_id, product, order_date, warranty_months, expec
 INSERT INTO orders (id, customer_id, product, order_date, warranty_months, expected_delivery, status, courier_status, delay_reason, amount, category) VALUES (3, 1, 'Headphones', '2024-08-10', 12, '2024-08-14', 'Delivered', 'Delivered', NULL, 2999.00, 'Device');
 INSERT INTO orders (id, customer_id, product, order_date, warranty_months, expected_delivery, status, courier_status, delay_reason, amount, category) VALUES (4, 2, 'Phone', '2026-09-20', 12, '2026-09-24', 'Delivered', 'Delivered', NULL, 24999.00, 'Device');
 
-INSERT INTO services (id, customer_id, order_id, type, location, appointment_time, status, store_id) VALUES (1, 1, 1, 'Laptop repair', 'Store', '2026-11-20 14:30:00', 'Booked', 1);
+INSERT INTO services (id, customer_id, order_id, type, location, appointment_time, status, store_id, problem_description) VALUES (1, 1, 1, 'Laptop repair', 'Store', '2026-11-20 14:30:00', 'Booked', 1, 'Screen flickers when the lid is moved');
 
 INSERT INTO plans (id, customer_id, order_id, type, source, start_date, end_date, price) VALUES (2, 1, 1, 'Antivirus subscription', 'Separate', '2026-11-05', '2027-11-05', 999.00);
 INSERT INTO plans (id, customer_id, order_id, type, source, start_date, end_date, price) VALUES (3, 1, 1, 'Protection plan', 'Separate', '2026-11-05', '2028-11-05', 3999.00);

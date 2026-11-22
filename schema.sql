@@ -57,8 +57,15 @@ CREATE TABLE services (
     location TEXT NOT NULL CHECK (location IN ('Store', 'Home')),
     appointment_time TIMESTAMP NOT NULL,
     status TEXT NOT NULL CHECK (status IN ('Booked', 'Done', 'Cancelled')),
-    store_id INTEGER REFERENCES stores(id)
+    store_id INTEGER REFERENCES stores(id),
+    problem_description TEXT NOT NULL  -- the customer's description of what's wrong
 );
+
+-- One booking per store per slot, enforced by the database (even if two customers book at the same moment).
+-- Only booked rows count, so a cancelled booking frees the slot.
+CREATE UNIQUE INDEX services_one_booking_per_slot
+    ON services (store_id, appointment_time)
+    WHERE status = 'Booked';
 
 CREATE TABLE plans (
     id SERIAL PRIMARY KEY,

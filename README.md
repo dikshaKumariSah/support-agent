@@ -210,3 +210,5 @@ The two Gemini tests use real API calls, so their results can vary from run to r
 - [x] README
 - [x] Simple chat page
 - [x] Docker and deployment with a live link
+- [ ] In-store repair booking (in progress)
+- [ ] Future upgrade: find the nearest store by real distance (latitude/longitude) instead of pincode matching

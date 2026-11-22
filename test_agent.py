@@ -1,4 +1,5 @@
 import json
+from datetime import date, datetime, time
 from types import SimpleNamespace
 
 import pytest
@@ -6,7 +7,7 @@ from fastapi.testclient import TestClient
 from google.genai import errors
 from sqlalchemy import create_engine, text
 import agent
-from agent import Conversation
+from agent import Conversation, add_months, nearest_store, next_free_slot, slot_problem
 from main import app
 
 
@@ -291,3 +292,158 @@ def test_ticket_brief_says_if_customer_was_verified(conv, monkeypatch, customer_
     )
     assert result["created"] is True
     assert json.loads(fake.saved["brief"])["verified"] is expected
+
+
+# ---------- In-store repair (today is frozen; bookings are local and deleted afterwards) ----------
+
+FROZEN_TODAY = date(2026, 11, 23)  # a Monday
+
+
+@pytest.fixture
+def frozen_today(monkeypatch):
+    """Make agent.today() always return the same day, so date-based tests never break as time passes."""
+    monkeypatch.setattr(agent, "today", lambda: FROZEN_TODAY)
+
+
+@pytest.fixture
+def cleanup_bookings():
+    """Collects the ids of bookings a test creates, and deletes only those afterwards (even if the test failed)."""
+    created = []
+    yield created
+    if created:
+        with agent.engine.begin() as conn:
+            conn.execute(text("DELETE FROM services WHERE id = ANY(:ids)"), {"ids": created})
+
+
+def ready_to_book(conv, customer_id, order_id, day, hour):
+    """What happens in a real chat before booking: verify, check coverage, offer the slot, customer answers."""
+    conv.verified_customer_id = customer_id
+    conv.get_repair_coverage(order_id)
+    conv.suggest_repair_slot(1, day, hour)
+    conv.message_count += 1  # the customer says "Yes"
+
+
+def test_add_months_uses_last_day_of_short_month():
+    assert add_months(date(2026, 1, 31), 1) == date(2026, 2, 28)
+    assert add_months(date(2024, 8, 10), 12) == date(2025, 8, 10)
+
+
+@pytest.mark.parametrize("pincode, expected", [
+    ("560041", "Indiranagar"),  # Jayanagar's own area, but Jayanagar has no repair staff
+    ("560001", "MG Road"),
+    ("560070", "Whitefield"),
+    ("110001", None),           # another city: no store nearby
+])
+def test_nearest_store(pincode, expected):
+    repair_stores = [SimpleNamespace(name="MG Road", pincode="560001"),
+                     SimpleNamespace(name="Indiranagar", pincode="560038"),
+                     SimpleNamespace(name="Whitefield", pincode="560066")]
+    store = nearest_store(repair_stores, pincode)
+    assert (store.name if store else None) == expected
+
+
+@pytest.mark.parametrize("when, expected", [
+    (datetime(2026, 11, 23, 16, 0), "too_soon"),               # today
+    (datetime(2026, 12, 15, 11, 0), "too_far"),                # more than 14 days ahead
+    (datetime(2026, 11, 29, 15, 0), "closed_on_sunday"),
+    (datetime(2026, 11, 24, 20, 0), "outside_opening_hours"),
+    (datetime(2026, 11, 24, 10, 30), "slots_start_on_the_hour"),
+    (datetime(2026, 11, 24, 10, 0), "taken"),
+    (datetime(2026, 11, 25, 15, 0), None),                     # fine
+])
+def test_slot_problem(when, expected):
+    taken = {datetime(2026, 11, 24, 10, 0)}
+    assert slot_problem(when, time(10), time(19), taken, FROZEN_TODAY) == expected
+
+
+def test_next_free_slot_skips_a_taken_slot():
+    taken = {datetime(2026, 11, 24, 10, 0)}
+    assert next_free_slot(datetime(2026, 11, 24, 10, 0), time(10), time(19), taken, FROZEN_TODAY) == datetime(2026, 11, 24, 11, 0)
+
+
+@pytest.mark.parametrize("customer_id, order_id, expected", [
+    (1, 1, "protection_plan"),             # Asha's Laptop: plan bought with it
+    (1, 3, "none"),                        # Asha's 2024 Headphones: may cost extra
+    (2, 4, "gold_membership_protection"),  # Ravi's Phone: Gold Active, bought within 24 months
+    (2, 2, "home_visit_needed"),           # Ravi's Washing machine: large appliance
+    (2, 1, "order_not_found"),             # Ravi asks about Asha's Laptop
+])
+def test_repair_coverage(conv, frozen_today, customer_id, order_id, expected):
+    conv.verified_customer_id = customer_id
+    result = conv.get_repair_coverage(order_id)
+    if "home_visit_needed" in result:
+        actual = "home_visit_needed"
+    else:
+        actual = result.get("coverage") or result.get("error")
+    assert actual == expected
+    assert "free" not in json.dumps(result).replace("Never promise a free repair", "")
+
+
+def test_gold_protection_only_for_last_24_months(conv, monkeypatch):
+    monkeypatch.setattr(agent, "today", lambda: date(2028, 10, 1))  # Ravi's Phone is now over 24 months old
+    conv.verified_customer_id = 2
+    assert conv.get_repair_coverage(4)["coverage"] == "none"  # its 12-month warranty has ended too
+
+
+def test_find_repair_store_for_asha(conv):
+    conv.verified_customer_id = 1
+    assert conv.find_repair_store()["store_id"] == 1
+
+
+def test_suggest_slot_without_preference(conv, frozen_today):
+    conv.verified_customer_id = 1
+    result = conv.suggest_repair_slot(1)
+    assert result["slot"] == "2026-11-24 10:00"
+    assert conv.offered_slot["time"] == datetime(2026, 11, 24, 10, 0)
+
+
+def test_suggest_slot_on_sunday_offers_monday(conv, frozen_today):
+    conv.verified_customer_id = 1
+    result = conv.suggest_repair_slot(1, "2026-11-29", "15:00")
+    assert result["requested_slot_not_possible"] == "closed_on_sunday"
+    assert result["slot"] == "2026-11-30 10:00"
+
+
+def test_book_refuses_empty_problem(conv, frozen_today):
+    ready_to_book(conv, 1, 1, "2026-11-25", "15:00")
+    assert conv.book_repair(1, 1, "2026-11-25 15:00", "   ")["reason"] == "problem_description_needed"
+
+
+def test_book_refuses_without_coverage_check(conv, frozen_today):
+    conv.verified_customer_id = 1
+    conv.suggest_repair_slot(1, "2026-11-25", "15:00")
+    conv.message_count += 1
+    assert conv.book_repair(1, 1, "2026-11-25 15:00", "Screen is cracked")["reason"] == "check_coverage_first"
+
+
+def test_book_refuses_slot_not_offered(conv, frozen_today):
+    ready_to_book(conv, 1, 1, "2026-11-25", "15:00")
+    assert conv.book_repair(1, 1, "2026-11-25 16:00", "Screen is cracked")["reason"] == "slot_not_offered"
+
+
+def test_book_refuses_before_customer_answers(conv, frozen_today):
+    conv.verified_customer_id = 1
+    conv.get_repair_coverage(1)
+    conv.suggest_repair_slot(1, "2026-11-25", "15:00")  # offered, but no customer message since
+    assert conv.book_repair(1, 1, "2026-11-25 15:00", "Screen is cracked")["reason"] == "wait_for_answer"
+
+
+def test_book_repair_saves_problem_description(conv, frozen_today, cleanup_bookings):
+    ready_to_book(conv, 1, 1, "2026-11-25", "15:00")
+    result = conv.book_repair(1, 1, "2026-11-25 15:00", "Screen is cracked")
+    assert result["booked"] is True
+    cleanup_bookings.append(result["booking_id"])
+    with agent.engine.connect() as c:
+        row = c.execute(text("SELECT store_id, location, status, problem_description FROM services WHERE id = :id"),
+                        {"id": result["booking_id"]}).first()
+    assert tuple(row) == (1, "Store", "Booked", "Screen is cracked")
+
+
+def test_same_slot_twice_is_taken(frozen_today, cleanup_bookings):
+    ravi = Conversation()
+    ready_to_book(ravi, 2, 4, "2026-11-25", "15:00")  # Ravi is offered 15:00 and answers...
+    asha = Conversation()
+    ready_to_book(asha, 1, 1, "2026-11-25", "15:00")
+    first = asha.book_repair(1, 1, "2026-11-25 15:00", "Screen is cracked")  # ...but Asha books it first
+    cleanup_bookings.append(first["booking_id"])
+    assert ravi.book_repair(4, 1, "2026-11-25 15:00", "Battery drains fast")["reason"] == "taken"
