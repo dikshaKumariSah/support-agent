@@ -9,7 +9,7 @@ Built with **Python, FastAPI, PostgreSQL and Google Gemini (function calling)**.
 
 ## Try it
 
-**Live demo:** https://support-agent-zhok.onrender.com/
+**Live demo:** https://support-agent-us.onrender.com/
 
 It runs on Render's free plan, which sleeps after 15 idle minutes, so the first load can take up to a minute.
 
